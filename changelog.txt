@@ -45,3 +45,10 @@ Added:
     + UnsubscriptionResponse (struct)
 
 ====================================================================================================
+Version 1.2.0
+Added:
+    + test_get_positions (function)
+    + MarketDataConnection::get_positions (method)
+    + PolymarketPosition (struct)
+
+====================================================================================================

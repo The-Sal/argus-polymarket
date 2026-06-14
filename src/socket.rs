@@ -931,4 +931,31 @@ impl MarketDataConnection {
         serde_json::from_value(response.data)
             .map_err(|e| format!("Failed to parse token balance response: {}", e))
     }
+
+    /// Returns the account's current aggregated positions.
+    ///
+    /// Sends a `get_positions` request and blocks until the response arrives. Returns an owned
+    /// `Vec<PolymarketPosition>`, one entry per outcome token currently (or previously) held by
+    /// this account's wallet, sourced from Polymarket's data-api and enriched with market
+    /// metadata (title, slug, event info) and live mark-to-market pricing/PnL. The list reflects
+    /// the exchange's current state at the moment of the request; it is not a live-updating handle.
+    pub fn get_positions(&self) -> Result<Vec<PolymarketPosition>, String> {
+        let msg = OutBoundMessage::new(
+            "get_positions".to_string(),
+            serde_json::to_value(Vec::<String>::new()).unwrap(),
+            None,
+        );
+        let packet = ProtocolFns::protocol_1_encoder(&msg);
+        self.send_message(&packet);
+        let response = self
+            .get_my_packet_with_verification(&msg, None)
+            .map_err(|e| format!("Failed to get positions: {}", e))?;
+
+        if response.error.is_some() {
+            return Err(format!("Server error when fetching positions: {:?}", response.error));
+        }
+
+        serde_json::from_value(response.data)
+            .map_err(|e| format!("Failed to parse positions response: {}", e))
+    }
 }

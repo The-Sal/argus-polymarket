@@ -311,6 +311,36 @@ pub struct PolyMarketOrder {
     pub created_at: i64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PolymarketPosition {
+    pub proxy_wallet: String,
+    pub asset: String,
+    pub condition_id: String,
+    pub size: f64,
+    pub avg_price: f64,
+    pub initial_value: f64,
+    pub current_value: f64,
+    pub cash_pnl: f64,
+    pub percent_pnl: f64,
+    pub total_bought: f64,
+    pub realized_pnl: f64,
+    pub percent_realized_pnl: f64,
+    pub cur_price: f64,
+    pub redeemable: bool,
+    pub mergeable: bool,
+    pub title: String,
+    pub slug: String,
+    pub icon: String,
+    pub event_id: String,
+    pub event_slug: String,
+    pub outcome: String,
+    pub outcome_index: u64,
+    pub opposite_outcome: String,
+    pub opposite_asset: String,
+    pub end_date: String,
+    pub negative_risk: bool,
+}
+
 #[derive(Debug, Clone)]
 pub struct OrderCancelled {
     pub not_canceled: Value,
