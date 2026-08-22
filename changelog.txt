@@ -52,3 +52,11 @@ Added:
     + PolymarketPosition (struct)
 
 ====================================================================================================
+Version 1.3.0
+Added:
+    + MarketDataConnection::subscribe_rtds (method)
+    + MarketDataConnection::unsubscribe_rtds (method)
+    + RTDSUnsubscriptionResponse (struct)
+    + test_rtds_stream (function)
+
+====================================================================================================

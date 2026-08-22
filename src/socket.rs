@@ -486,6 +486,75 @@ impl MarketDataConnection {
 
     }
 
+    /// Subscribes this connection to the Real-Time Data Stream (RTDS).
+    ///
+    /// RTDS is a single global stream of live crypto prices (Binance and Chainlink feeds) that
+    /// Polymarket uses for its up/down markets — it is not per-asset, so unlike
+    /// [`subscribe_to_instrument`] this call takes no argument. Sends an `rtds_subscribe` request
+    /// and blocks until the confirmation arrives (up to 10 seconds).
+    ///
+    /// After a successful subscription the server streams Protocol 2 packets for every RTDS
+    /// price update. These land in the map from [`get_order_book`] under symbols shaped
+    /// `<source>-<asset>` (e.g. `binance-btcusdt`, `chainlink-ethusd`) rather than the usual
+    /// `aot_p2_symbol`. Each packet carries a single live price in `asks[0].price`; `asks[0].quantity`
+    /// and every other level are always `0.0` since RTDS has no order book depth.
+    ///
+    /// Subscribing to RTDS also registers this socket for `account_update` pushes, the same as
+    /// [`subscribe_to_instrument`] or [`subscribe_to_event`] does.
+    pub fn subscribe_rtds(&self) -> Result<SubscriptionResponse, String> {
+        let msg = OutBoundMessage::new(
+            "rtds_subscribe".to_string(),
+            serde_json::json!({}),
+            None,
+        );
+
+        let packet = ProtocolFns::protocol_1_encoder(&msg);
+        self.send_message(&packet);
+        let response = self
+            .get_my_packet_with_verification(&msg, None)
+            .map_err(|e| format!("Failed to get RTDS subscription confirmation: {}", e))?;
+
+        if response.error.is_some() {
+            return Err(format!(
+                "Server error when subscribing to RTDS: {:?}",
+                response.error
+            ));
+        }
+
+        let subscription: SubscriptionResponse = serde_json::from_value(response.data)
+            .map_err(|e| format!("Failed to parse RTDS subscription response: {}", e))?;
+
+        Ok(subscription)
+    }
+
+    /// Unsubscribes this connection from the Real-Time Data Stream (RTDS).
+    ///
+    /// Sends an `rtds_unsubscribe` request and blocks until confirmation. After a successful
+    /// unsubscription the server stops streaming RTDS Protocol 2 packets to this connection;
+    /// any `binance-*` / `chainlink-*` entries already in the map from [`get_order_book`] are
+    /// left in place (stale) rather than removed.
+    pub fn unsubscribe_rtds(&self) -> Result<RTDSUnsubscriptionResponse, String> {
+        let msg = OutBoundMessage::new(
+            "rtds_unsubscribe".to_string(),
+            serde_json::json!({}),
+            None,
+        );
+
+        let packet = ProtocolFns::protocol_1_encoder(&msg);
+        self.send_message(&packet);
+        let response = self
+            .get_my_packet_with_verification(&msg, None);
+
+        if response.is_err() {
+            return Err(format!("Failed to get RTDS unsubscription confirmation: {}", response.err().unwrap()));
+        }
+
+        let unsubscription: RTDSUnsubscriptionResponse = serde_json::from_value(response.unwrap().data)
+            .map_err(|e| format!("Failed to parse RTDS unsubscription response: {}", e))?;
+
+        Ok(unsubscription)
+    }
+
     /// Searches for market tickers whose names contain `query`.
     ///
     /// Sends a `search_markets` request to the server and blocks until the response arrives.
