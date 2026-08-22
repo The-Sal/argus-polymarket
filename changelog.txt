@@ -57,6 +57,7 @@ Added:
     + MarketDataConnection::subscribe_rtds (method)
     + MarketDataConnection::unsubscribe_rtds (method)
     + RTDSUnsubscriptionResponse (struct)
-    + test_rtds_stream (function)
+Removed:
+    - test_get_positions (function)
 
 ====================================================================================================
