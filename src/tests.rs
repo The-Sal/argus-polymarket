@@ -16,18 +16,24 @@ mod tests{
         let books = conn.get_order_book();
         let event = conn.get_order_book_event();
 
-        // Wait for at least one RTDS price update to land in the order book map.
-        let listener = event.listen();
-        listener.wait_timeout(std::time::Duration::from_secs(30));
-
-        let snapshot = books.read().unwrap();
-        let btc = snapshot
-            .get("binance-btcusdt")
-            .expect("expected a binance-btcusdt entry after RTDS update");
-        let price = btc.asks.first().expect("expected an ask level").price;
+        // Wait for a binance-btcusdt entry to land in the order book map. The market event
+        // fires on every Protocol 2 packet, not just RTDS ones, so poll in a loop rather than
+        // assuming the first notification is the one we want.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        let price = loop {
+            let listener = event.listen();
+            {
+                let snapshot = books.read().unwrap();
+                if let Some(btc) = snapshot.get("binance-btcusdt") {
+                    break btc.asks.first().expect("expected an ask level").price;
+                }
+            }
+            let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+            assert!(remaining.as_millis() > 0, "timed out waiting for a binance-btcusdt RTDS update");
+            listener.wait_timeout(remaining);
+        };
         println!("binance-btcusdt price: {}", price);
         assert!(price > 0.0);
-        drop(snapshot);
 
         let unsub = conn.unsubscribe_rtds().expect("rtds_unsubscribe request failed");
         assert!(unsub.failed.is_empty());
