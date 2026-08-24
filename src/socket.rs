@@ -1,13 +1,9 @@
 /*
 
-This module was designed around the `cf5e438128ab5d5f8b2d10b7dbd741957b93a287` commit.
-This maps roughly to Argus version 0.1.0.
-
-Update: This supports Argus 0.2.6 (and is not backward compatible) and uses the prod/runner-ie-bt1560 branch
-that cuts releases for BT1560. Last tested with ec170453a9dd273bfb58009f2b94b1e53da4316f
-It uses implicitly expects the Argus Sharding system to run underneath. Best config is
-`POLYMARKET_MAX_ASSETS_PER_WS`=4 (minimum) 2 (best perf)
-`POLYMARKET_MAX_SHARDS`=10 (for 4) 15 (for 2)
+This codebase is verified against Argus v1.1.0
+It does not implement the entire surface for Polymarket within Argus, but does contain
+most functionality required. While these API's are stable their behaviour within Argus may
+change. Refer to the Argus documentation for Polymarket https://github.com/The-Sal/Argus/blob/main/docs/POLYMARKET.md 
 
 */
 
@@ -484,6 +480,82 @@ impl MarketDataConnection {
 
         Ok(unsubscription)
 
+    }
+
+    /// Subscribes this connection to the Real-Time Data Stream (RTDS).
+    ///
+    /// RTDS is a single global stream of live crypto prices (Binance and Chainlink feeds) that
+    /// Polymarket uses for its up/down markets — it is not per-asset, so unlike
+    /// [`subscribe_to_instrument`] this call takes no argument. Sends an `rtds_subscribe` request
+    /// and blocks until the confirmation arrives.
+    ///
+    /// After a successful subscription the server streams Protocol 2 packets for every RTDS
+    /// price update. These land in the map from [`get_order_book`] under symbols shaped
+    /// `<source>-<asset>` (e.g. `binance-btcusdt`, `chainlink-ethusd`) rather than the usual
+    /// `aot_p2_symbol`. Each packet carries a single live price in `asks[0].price`; `asks[0].quantity`
+    /// and every other level are always `0.0` since RTDS has no order book depth.
+    ///
+    /// This function does not return what assets were subscribed as of Argus v1.1.0
+    pub fn subscribe_rtds(&self) -> Result<SubscriptionResponse, String> {
+        let msg = OutBoundMessage::new(
+            "rtds_subscribe".to_string(),
+            serde_json::to_value(Vec::<String>::new()).unwrap(),
+            None,
+        );
+
+        let packet = ProtocolFns::protocol_1_encoder(&msg);
+        self.send_message(&packet);
+        let response = self
+            .get_my_packet_with_verification(&msg, None)
+            .map_err(|e| format!("Failed to get RTDS subscription confirmation: {}", e))?;
+
+        if response.error.is_some() {
+            return Err(format!(
+                "Server error when subscribing to RTDS: {:?}",
+                response.error
+            ));
+        }
+
+        let subscription: SubscriptionResponse = serde_json::from_value(response.data)
+            .map_err(|e| format!("Failed to parse RTDS subscription response: {}", e))?;
+
+        Ok(subscription)
+    }
+
+    /// Unsubscribes this connection from the Real-Time Data Stream (RTDS).
+    ///
+    /// Sends an `rtds_unsubscribe` request and blocks until confirmation. After a successful
+    /// unsubscription the server stops streaming RTDS Protocol 2 packets to this connection;
+    /// any `binance-*` / `chainlink-*` entries already in the map from [`get_order_book`] are
+    /// left in place (stale) rather than removed.
+    pub fn unsubscribe_rtds(&self) -> Result<RTDSUnsubscriptionResponse, String> {
+        let msg = OutBoundMessage::new(
+            "rtds_unsubscribe".to_string(),
+            serde_json::to_value(Vec::<String>::new()).unwrap(),
+            None,
+        );
+
+        let packet = ProtocolFns::protocol_1_encoder(&msg);
+        self.send_message(&packet);
+        let response = self
+            .get_my_packet_with_verification(&msg, None);
+
+        if response.is_err() {
+            return Err(format!("Failed to get RTDS unsubscription confirmation: {}", response.err().unwrap()));
+        }
+
+        let response = response.unwrap();
+        if response.error.is_some() {
+            return Err(format!(
+                "Server error when unsubscribing from RTDS: {:?}",
+                response.error
+            ));
+        }
+
+        let unsubscription: RTDSUnsubscriptionResponse = serde_json::from_value(response.data)
+            .map_err(|e| format!("Failed to parse RTDS unsubscription response: {}", e))?;
+
+        Ok(unsubscription)
     }
 
     /// Searches for market tickers whose names contain `query`.

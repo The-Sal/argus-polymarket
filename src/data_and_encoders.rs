@@ -508,6 +508,16 @@ pub struct UnsubscriptionResponse {
     pub failed: Vec<String>,
 }
 
+/// Response to an `rtds_unsubscribe` request.
+///
+/// The server keys this payload as `unsubscribed` (unlike [`UnsubscriptionResponse`], which keys
+/// on `subscribed`), so it gets its own type rather than reusing that struct.
+#[derive(Serialize, Deserialize, Debug)]
+pub struct RTDSUnsubscriptionResponse {
+    pub unsubscribed: Vec<String>,
+    pub failed: Vec<String>,
+}
+
 #[derive(Serialize, Deserialize, Debug)]
 pub struct CLOBInfo {
     pub event_name: String,

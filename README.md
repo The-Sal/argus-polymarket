@@ -188,6 +188,36 @@ let down_token_id = &sub.subscribed[1];
 let sub: SubscriptionResponse = conn.subscribe_to_instrument(up_token_id).unwrap();
 ```
 
+#### Real-Time Data Stream (RTDS)
+
+RTDS is a single global stream of live crypto prices (Binance and Chainlink feeds) — it is not
+per-asset, so subscribing doesn't take a token ID or ticker.
+
+```rust
+// Subscribe to RTDS (global — no argument)
+let sub: SubscriptionResponse = conn.subscribe_rtds().unwrap();
+
+// Unsubscribe when you no longer need the stream
+let unsub: RTDSUnsubscriptionResponse = conn.unsubscribe_rtds().unwrap();
+```
+
+RTDS packets arrive as Protocol 2 packets like any other order book update, but under symbols
+shaped `<source>-<asset>` (e.g. `binance-btcusdt`, `chainlink-ethusd`) rather than `aot_p2_symbol`.
+Each packet carries a single live price in `asks[0].price`; `asks[0].quantity`, all bid levels,
+and every other ask level are always `0.0` since RTDS has no order book depth:
+
+```rust
+let books = conn.get_order_book();
+let snapshot = books.read().unwrap();
+if let Some(book) = snapshot.get("binance-btcusdt") {
+    let price = book.asks.first().map(|o| o.price).unwrap_or(0.0);
+    println!("BTC/USDT (Binance): {}", price);
+}
+```
+
+Subscribing to RTDS also registers this socket for `account_update` pushes, the same as
+`subscribe_to_instrument` / `subscribe_to_event` does.
+
 #### Token metadata
 
 ```rust
