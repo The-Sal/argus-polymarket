@@ -1,13 +1,9 @@
 /*
 
-This module was designed around the `cf5e438128ab5d5f8b2d10b7dbd741957b93a287` commit.
-This maps roughly to Argus version 0.1.0.
-
-Update: This supports Argus 0.2.6 (and is not backward compatible) and uses the prod/runner-ie-bt1560 branch
-that cuts releases for BT1560. Last tested with ec170453a9dd273bfb58009f2b94b1e53da4316f
-It uses implicitly expects the Argus Sharding system to run underneath. Best config is
-`POLYMARKET_MAX_ASSETS_PER_WS`=4 (minimum) 2 (best perf)
-`POLYMARKET_MAX_SHARDS`=10 (for 4) 15 (for 2)
+This codebase is verified against Argus v1.1.0
+It does not implement the entire surface for Polymarket within Argus, but does contain
+most functionality required. While these API's are stable their behaviour within Argus may
+change. Refer to the Argus documentation for Polymarket https://github.com/The-Sal/Argus/blob/main/docs/POLYMARKET.md 
 
 */
 
@@ -491,7 +487,7 @@ impl MarketDataConnection {
     /// RTDS is a single global stream of live crypto prices (Binance and Chainlink feeds) that
     /// Polymarket uses for its up/down markets — it is not per-asset, so unlike
     /// [`subscribe_to_instrument`] this call takes no argument. Sends an `rtds_subscribe` request
-    /// and blocks until the confirmation arrives (up to 10 seconds).
+    /// and blocks until the confirmation arrives.
     ///
     /// After a successful subscription the server streams Protocol 2 packets for every RTDS
     /// price update. These land in the map from [`get_order_book`] under symbols shaped
@@ -499,12 +495,11 @@ impl MarketDataConnection {
     /// `aot_p2_symbol`. Each packet carries a single live price in `asks[0].price`; `asks[0].quantity`
     /// and every other level are always `0.0` since RTDS has no order book depth.
     ///
-    /// Subscribing to RTDS also registers this socket for `account_update` pushes, the same as
-    /// [`subscribe_to_instrument`] or [`subscribe_to_event`] does.
+    /// This function does not return what assets were subscribed as of Argus v1.1.0
     pub fn subscribe_rtds(&self) -> Result<SubscriptionResponse, String> {
         let msg = OutBoundMessage::new(
             "rtds_subscribe".to_string(),
-            serde_json::json!({}),
+            serde_json::to_value(Vec::<String>::new()).unwrap(),
             None,
         );
 
@@ -536,7 +531,7 @@ impl MarketDataConnection {
     pub fn unsubscribe_rtds(&self) -> Result<RTDSUnsubscriptionResponse, String> {
         let msg = OutBoundMessage::new(
             "rtds_unsubscribe".to_string(),
-            serde_json::json!({}),
+            serde_json::to_value(Vec::<String>::new()).unwrap(),
             None,
         );
 
@@ -549,7 +544,15 @@ impl MarketDataConnection {
             return Err(format!("Failed to get RTDS unsubscription confirmation: {}", response.err().unwrap()));
         }
 
-        let unsubscription: RTDSUnsubscriptionResponse = serde_json::from_value(response.unwrap().data)
+        let response = response.unwrap();
+        if response.error.is_some() {
+            return Err(format!(
+                "Server error when unsubscribing from RTDS: {:?}",
+                response.error
+            ));
+        }
+
+        let unsubscription: RTDSUnsubscriptionResponse = serde_json::from_value(response.data)
             .map_err(|e| format!("Failed to parse RTDS unsubscription response: {}", e))?;
 
         Ok(unsubscription)
