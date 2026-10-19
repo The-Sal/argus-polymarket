@@ -502,8 +502,13 @@ pub struct SubscriptionResponse {
     pub failed: Vec<String>,
 }
 
+/// Response to `unsubscribe` / `unsubscribe_from_market_by_ticker`.
+///
+/// Argus sends these keyed `unsubscribed`; the field keeps its historical name `subscribed` so existing
+/// callers compile, and accepts either key on the wire.
 #[derive(Serialize, Deserialize, Debug)]
 pub struct UnsubscriptionResponse {
+    #[serde(alias = "unsubscribed")]
     pub subscribed: Vec<String>,
     pub failed: Vec<String>,
 }

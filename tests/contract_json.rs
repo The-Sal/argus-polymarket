@@ -352,10 +352,12 @@ fn subscription_negative_cases() {
     // numeric token ids inside the arrays must fail
     assert!(!with::<SubscriptionResponse>("subscription__v1", "subscribed", serde_json::json!([1234])));
     assert!(!with::<SubscriptionResponse>("subscription__v1", "failed", Value::Null));
-    assert!(!with::<UnsubscriptionResponse>("unsubscription__v1", "subscribed", serde_json::json!([1234])));
+    assert!(!with::<UnsubscriptionResponse>("unsubscription__v1", "unsubscribed", serde_json::json!([1234])));
     assert!(!with::<RTDSUnsubscriptionResponse>("rtds_unsubscription__v1", "unsubscribed", Value::Null));
-    // RTDS unsubscribe is keyed `unsubscribed`, the others `subscribed`
-    assert!(!parses::<RTDSUnsubscriptionResponse>(&value("unsubscription__v1")));
+    // the legacy `subscribed`-keyed shape is still accepted for UnsubscriptionResponse but not for RTDS
+    let legacy = serde_json::json!({"subscribed": ["1"], "failed": []});
+    assert!(parses::<UnsubscriptionResponse>(&legacy));
+    assert!(!parses::<RTDSUnsubscriptionResponse>(&legacy));
 }
 
 // ---------------------------------------------------------------- InBoundMessage envelope
