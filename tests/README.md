@@ -23,7 +23,7 @@ Example names: `position__v2.json`, `order_event.live.json`.
 | Prefix | Type |
 |---|---|
 | `position`, `positions` | `PolymarketPosition` |
-| `order`, `orders` | `PolyMarketOrder` |
+| `order`, `orders`, `order_status` | `PolyMarketOrder` |
 | `order_event` | `OrderEvent` |
 | `trade_event` | `TradeEvent` |
 | `maker_order` | `MakerOrder` |
@@ -34,7 +34,11 @@ Example names: `position__v2.json`, `order_event.live.json`.
 | `subscription`, `subscribe` | `SubscriptionResponse` |
 | `unsubscription`, `unsubscribe` | `UnsubscriptionResponse` |
 | `rtds_unsubscription`, `rtds_unsubscribe` | `RTDSUnsubscriptionResponse` |
-| `inbound_message`, `envelope` | `InBoundMessage` (full P1 envelope) |
+| `inbound_message`, `envelope`, `envelope_ok`, `envelope_error`, `envelope_compressed` | `InBoundMessage` (full P1 envelope) |
+| `account_update_order` / `account_update_trade` | `InBoundMessage` whose `data` is an `OrderEvent` / `TradeEvent` |
+| `cancel_order` | hand-parsed like `socket.rs::cancel_order` (`not_canceled` present, `canceled: Vec<String>`) |
+| `balance`, `token_balance`, `price_to_beat` | bare `f64` |
+| `search_markets` | `Vec<String>` |
 
 The files in `fixtures/` use the same naming and can be used as a smoke test of the harness itself:
 `ARGUS_GOLDEN_DIR=$PWD/tests/fixtures cargo test --test golden`.
