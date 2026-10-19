@@ -100,7 +100,12 @@ impl MarketDataConnection {
     /// a Protocol 2 order book packet is processed. Register a [`Listener`] *before* reading the
     /// order book map to avoid missing updates between the read and the wait:
     ///
-    /// ```
+    /// ```no_run
+    /// # use argus_polymarket::MarketDataConnection;
+    /// # use event_listener::Listener;
+    /// # let conn = MarketDataConnection::new("localhost:9972");
+    /// # let books = conn.get_order_book();
+    /// # let event = conn.get_order_book_event();
     /// let listener = event.listen(); // register first
     /// let snapshot = books.read().unwrap(); // then read
     /// // ... use snapshot ...
